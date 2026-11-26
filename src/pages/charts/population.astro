@@ -1,0 +1,17 @@
+---
+import PopulationChart from '../../components/charts/PopulationChart';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Population over time"
+  description="Population on 1 January of a European country, from Eurostat."
+>
+  <h1>Population over time</h1>
+  <p class="lede">
+    Total population on 1 January, as published by Eurostat. Pick a country and how many recent
+    years to show; hover the chart for exact values.
+  </p>
+
+  <PopulationChart client:load defaultCountry="HU" defaultYears={30} />
+</BaseLayout>

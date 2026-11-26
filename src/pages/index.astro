@@ -1,0 +1,27 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { charts, href } from '../lib/charts';
+---
+
+<BaseLayout
+  title="nonews"
+  description="Charts built directly from public statistics APIs, in the browser."
+>
+  <h1>Charts from public statistics</h1>
+  <p class="lede">
+    Every chart downloads its data straight from the publishing agency's API in your browser — no
+    backend, no intermediaries.
+  </p>
+
+  <ul class="chart-list">
+    {
+      charts.map((chart) => (
+        <li class="card">
+          <a href={href(`charts/${chart.slug}/`)}>{chart.title}</a>
+          <span>{chart.summary}</span>
+          <small>{chart.source}</small>
+        </li>
+      ))
+    }
+  </ul>
+</BaseLayout>
