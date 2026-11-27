@@ -2,6 +2,8 @@
 
 Charts built directly from public statistics APIs — in the browser, without a backend.
 
+**[View the live site](https://ibrencsics.github.io/nonews/)**
+
 The charts show population and GDP for a selectable European country over a selectable number
 of recent years, using Eurostat's
 [`demo_pjan`](https://ec.europa.eu/eurostat/databrowser/view/demo_pjan/default/table) and
