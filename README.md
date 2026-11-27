@@ -2,9 +2,11 @@
 
 Charts built directly from public statistics APIs — in the browser, without a backend.
 
-The first chart shows the population of a selectable European country over a selectable number
+The charts show population and GDP for a selectable European country over a selectable number
 of recent years, using Eurostat's
-[`demo_pjan`](https://ec.europa.eu/eurostat/databrowser/view/demo_pjan/default/table) dataset.
+[`demo_pjan`](https://ec.europa.eu/eurostat/databrowser/view/demo_pjan/default/table) and
+[`nama_10_gdp`](https://ec.europa.eu/eurostat/databrowser/view/nama_10_gdp/default/table) datasets.
+GDP is shown in million euro at current prices (not adjusted for inflation).
 
 ## Why no backend?
 

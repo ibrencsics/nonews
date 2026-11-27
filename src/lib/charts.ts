@@ -13,6 +13,12 @@ export const charts: ChartEntry[] = [
     summary: 'Population on 1 January of a selectable European country over the last N years.',
     source: 'Eurostat · demo_pjan',
   },
+  {
+    slug: 'gdp',
+    title: 'GDP over time',
+    summary: 'Annual GDP at current prices for a selectable European country over the last N years.',
+    source: 'Eurostat · nama_10_gdp',
+  },
 ];
 
 /** Prefixes a site-relative path with the configured base, for GitHub Pages project sites. */

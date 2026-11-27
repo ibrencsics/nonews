@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { datasetUrl, EurostatError, fetchDataset } from '../client';
+import { clearDatasetCache, datasetUrl, EurostatError, fetchDataset } from '../client';
+import { fetchGdp, gdpSeriesFrom } from '../gdp';
 import {
   categories,
   flatIndex,
@@ -103,6 +104,59 @@ describe('population', () => {
 
   it('returns an empty series for a country missing from the response', () => {
     expect(populationSeriesFrom(fixture(), 'XX').points).toEqual([]);
+  });
+});
+
+describe('GDP', () => {
+  function gdpFixture(): JsonStatDataset {
+    return {
+      version: '2.0',
+      class: 'dataset',
+      label: 'GDP and main components',
+      source: 'ESTAT',
+      updated: '2026-11-27T23:00:00+0100',
+      id: ['freq', 'unit', 'na_item', 'geo', 'time'],
+      size: [1, 1, 1, 1, 3],
+      value: { '0': 197284.9, '2': 219492.8 },
+      status: { '2': 'p' },
+      dimension: {
+        freq: { label: 'Frequency', category: { index: { A: 0 } } },
+        unit: { label: 'Unit', category: { index: { CP_MEUR: 0 } } },
+        na_item: { label: 'Indicator', category: { index: { B1GQ: 0 } } },
+        geo: { label: 'Geo', category: { index: { HU: 0 }, label: { HU: 'Hungary' } } },
+        time: { label: 'Time', category: { index: ['2023', '2024', '2025'] } },
+      },
+      extension: { status: { label: { p: 'provisional' } } },
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearDatasetCache();
+  });
+
+  it('decodes GDP, preserving decimals and flags while omitting missing observations', () => {
+    expect(gdpSeriesFrom(gdpFixture(), 'HU')).toEqual({
+      country: { code: 'HU', name: 'Hungary' },
+      points: [
+        { year: 2023, value: 197284.9, status: undefined, statusLabel: undefined },
+        { year: 2025, value: 219492.8, status: 'p', statusLabel: 'provisional' },
+      ],
+      datasetLabel: 'GDP and main components',
+      updated: '2026-11-27T23:00:00+0100',
+    });
+    expect(gdpSeriesFrom(gdpFixture(), 'AZ').points).toEqual([]);
+  });
+
+  it('requests the selected country and years in current-price million euro', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(gdpFixture())));
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchGdp('HU', 3);
+    const url = new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toBe('/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      geo: 'HU', lastTimePeriod: '3', unit: 'CP_MEUR', na_item: 'B1GQ',
+    });
   });
 });
 

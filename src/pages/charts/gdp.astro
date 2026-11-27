@@ -1,0 +1,19 @@
+---
+import GdpChart from '../../components/charts/GdpChart';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="GDP over time"
+  description="Annual GDP at current prices for a European country, from Eurostat."
+>
+  <h1>GDP over time</h1>
+  <p class="lede">
+    Gross domestic product at market prices, as published by Eurostat. The chart axis is in
+    billion euro; the summary and hover readout are in million euro. Values are at current prices
+    and not adjusted for inflation. Pick a country and how many recent years to show; hover the
+    chart for exact values. Data may not be available for every country or year.
+  </p>
+
+  <GdpChart client:load />
+</BaseLayout>
