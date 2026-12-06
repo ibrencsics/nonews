@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { fetchCountries, type Country } from '../../lib/eurostat/population';
 import { type YearlySeries } from '../../lib/eurostat/series';
@@ -18,6 +18,10 @@ export interface CountryTimeSeriesChartProps {
   formatValue?: (value: number) => string;
   formatAxis?: (value: number) => string;
   formatSeriesChange?: (from: number, to: number) => string;
+  fetchCountryOptions?: () => Promise<Country[]>;
+  maxYears?: number;
+  renderSummary?: (series: YearlySeries) => ReactNode;
+  explanation?: ReactNode;
 }
 
 const MIN_YEARS = 2;
@@ -31,6 +35,7 @@ interface SeriesState {
   data: YearlySeries | null;
   loading: boolean;
   error: string | null;
+  years: number | null;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -47,24 +52,39 @@ export default function CountryTimeSeriesChart({
   formatValue = formatInteger,
   formatAxis = formatCompact,
   formatSeriesChange,
+  fetchCountryOptions = fetchCountries,
+  maxYears = MAX_YEARS,
+  renderSummary,
+  explanation,
 }: CountryTimeSeriesChartProps) {
   const [country, setCountry] = useState(defaultCountry);
   const [years, setYears] = useState(defaultYears);
   const [debouncedYears, setDebouncedYears] = useState(defaultYears);
   const [countries, setCountries] = useState<Load<Country[]>>({ state: 'loading' });
-  const [series, setSeries] = useState<SeriesState>({ data: null, loading: true, error: null });
+  const [series, setSeries] = useState<SeriesState>({ data: null, loading: true, error: null, years: null });
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
-    fetchCountries().then(
+    fetchCountryOptions().then(
       (data) => active && setCountries({ state: 'ready', data }),
       (error) => active && setCountries({ state: 'error', message: message(error) }),
     );
     return () => {
       active = false;
     };
-  }, [retry]);
+  }, [retry, fetchCountryOptions]);
+
+  const availableYears = series.data?.country.code === country
+    ? series.data.availableYears
+    : undefined;
+  const yearLimit = availableYears && availableYears >= MIN_YEARS
+    ? Math.min(maxYears, availableYears)
+    : maxYears;
+
+  useEffect(() => {
+    if (years > yearLimit) setYears(yearLimit);
+  }, [years, yearLimit]);
 
   // Dragging the slider would otherwise fire one request per step.
   useEffect(() => {
@@ -76,7 +96,7 @@ export default function CountryTimeSeriesChart({
     let active = true;
     setSeries((s) => ({ ...s, loading: true, error: null }));
     fetchSeries(country, debouncedYears).then(
-      (data) => active && setSeries({ data, loading: false, error: null }),
+      (data) => active && setSeries({ data, loading: false, error: null, years: debouncedYears }),
       (error) => active && setSeries((s) => ({ ...s, loading: false, error: message(error) })),
     );
     return () => {
@@ -84,9 +104,12 @@ export default function CountryTimeSeriesChart({
     };
   }, [country, debouncedYears, retry, fetchSeries]);
 
+  const dataIsCurrent = !series.loading && !series.error
+    && series.data?.country.code === country && series.years === years;
+  const data = renderSummary && !dataIsCurrent ? null : series.data;
   const points = useMemo<TimePoint[]>(
-    () => series.data?.points.map((p) => ({ x: p.year, y: p.value, note: p.statusLabel })) ?? [],
-    [series.data],
+    () => data?.points.map((p) => ({ x: p.year, y: p.value, note: p.statusLabel })) ?? [],
+    [data],
   );
 
   const countryOptions =
@@ -124,7 +147,7 @@ export default function CountryTimeSeriesChart({
             id={`${id}-years`}
             type="range"
             min={MIN_YEARS}
-            max={MAX_YEARS}
+            max={yearLimit}
             step={1}
             value={years}
             onChange={(e) => setYears(Number(e.target.value))}
@@ -132,7 +155,7 @@ export default function CountryTimeSeriesChart({
         </label>
       </div>
 
-      {first && last && first !== last && (
+      {renderSummary ? data && !error && renderSummary(data) : first && last && first !== last && (
         <dl className="stats">
           <dt>{first.x}</dt>
           <dd>{formatValue(first.y)}</dd>
@@ -142,17 +165,18 @@ export default function CountryTimeSeriesChart({
           <dd>{formatSeriesChange ? formatSeriesChange(first.y, last.y) : formatChange(first.y, last.y, formatValue)}</dd>
         </dl>
       )}
+      {explanation}
     </div>
   );
 
   const caption =
-    series.data ? (
+    data ? (
       <p>
-        Source: Eurostat, <em>{series.data.datasetLabel}</em> (
+        Source: Eurostat, <em>{data.datasetLabel}</em> (
         <a href={`https://ec.europa.eu/eurostat/databrowser/view/${dataset}/default/table`}>
           {dataset}
         </a>
-        ), updated {new Date(series.data.updated).toLocaleDateString()}. Hollow markers are
+        ), updated {new Date(data.updated).toLocaleDateString()}. Hollow markers are
         flagged values (e.g. provisional or estimated). Years without data are omitted.
       </p>
     ) : undefined;
@@ -166,7 +190,7 @@ export default function CountryTimeSeriesChart({
             Retry
           </button>
         </div>
-      ) : !series.data ? (
+      ) : !data ? (
         <div className="viz-fallback">Loading data from Eurostat…</div>
       ) : points.length === 0 ? (
         <div className="viz-fallback">No {metric} data for {countryName} in this period.</div>

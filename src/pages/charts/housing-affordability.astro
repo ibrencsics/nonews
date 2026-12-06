@@ -1,0 +1,41 @@
+---
+import HousingAffordabilityChart from '../../components/charts/HousingAffordabilityChart';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { AFFORDABILITY_BASE_YEAR } from '../../lib/eurostat/housingAffordability';
+---
+
+<BaseLayout
+  title="Housing buying power over time"
+  description="Relative housing buying power compared with income, using Eurostat's price-to-income ratio."
+>
+  <h1>Housing buying power over time</h1>
+  <p class="lede">
+    Is buying a home harder than before? Compare housing prices with income in a European country.
+    A score of 100 matches {AFFORDABILITY_BASE_YEAR}; higher means easier, lower means harder.
+    This is relative buying power, not the actual cost of a square metre. Pick a country and a
+    period, then hover for annual scores. The counter shows the latest available observation
+    within that period, which may lag the current year.
+  </p>
+
+  <HousingAffordabilityChart client:load />
+
+  <section aria-labelledby="affordability-limitations">
+    <h2 id="affordability-limitations">What this measure does not tell us</h2>
+    <p>
+      This is a national price-index proxy, not actual square metres you can buy or hours of work
+      needed for 1 m<sup>2</sup>. It compares years within a country, not absolute affordability
+      between countries. A 20% fall in buying power is not a 20% rise in the price-to-income burden.
+    </p>
+    <p>
+      Income is adjusted household gross disposable income per person (B7G), including social
+      transfers in kind such as public health and education services, not take-home salary.
+      Prices cover new and existing homes purchased by households, including land, but not self-built homes.
+    </p>
+    <p>
+      Deposits, mortgage rates, lending rules, transaction costs, regional prices, household
+      circumstances and income inequality are not measured. Historical scores can change when data
+      are revised. Missing years are omitted, not interpolated; a line between observations does
+      not mean a value is available for every intervening year.
+    </p>
+  </section>
+</BaseLayout>

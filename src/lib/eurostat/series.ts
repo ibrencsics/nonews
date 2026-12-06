@@ -17,6 +17,8 @@ export interface YearlySeries {
   points: YearlyPoint[];
   datasetLabel: string;
   updated: string;
+  /** Full published history length, when the displayed series is a subset. */
+  availableYears?: number;
 }
 
 export function yearlySeriesFrom(

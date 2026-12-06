@@ -35,6 +35,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -117,8 +121,31 @@ button:hover {
   padding: 0;
   margin: 2.5rem 0 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
   gap: 1.25rem;
+}
+
+.family-selector {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1.5rem;
+  max-width: 25rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.family-selector select {
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+#chart-families section:not([hidden]) ~ section:not([hidden]) {
+  margin-top: 2.5rem;
 }
 
 .card {

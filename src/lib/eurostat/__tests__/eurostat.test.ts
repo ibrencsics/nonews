@@ -3,6 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearDatasetCache, datasetUrl, EurostatError, fetchDataset } from '../client';
 import { fetchGdp, gdpSeriesFrom } from '../gdp';
 import { fetchHousePrices, housePricesSeriesFrom } from '../housePrices';
+import {
+  fetchAffordabilityCountries,
+  fetchHousingAffordability,
+  housingAffordabilitySeriesFrom,
+} from '../housingAffordability';
 import { fetchInflation, inflationSeriesFrom } from '../inflation';
 import {
   categories,
@@ -303,6 +308,132 @@ describe('inflation and salary', () => {
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
       geo: 'HU', lastTimePeriod: '3', unit: 'EUR',
     });
+  });
+});
+
+describe('housing buying power', () => {
+  function affordabilityFixture(): JsonStatDataset {
+    return {
+      version: '2.0',
+      class: 'dataset',
+      label: 'Standardised house price-to-income ratio - annual data',
+      source: 'ESTAT',
+      updated: '2026-11-03T11:00:00+0100',
+      id: ['freq', 'unit', 'geo', 'time'],
+      size: [1, 2, 3, 6],
+      value: { '0': 0, '19': 100, '24': 125, '25': 100, '26': 80, '27': null, '28': 100 },
+      status: { '24': 'p', '25': 'e' },
+      dimension: {
+        freq: { label: 'Frequency', category: { index: { A: 0 } } },
+        unit: { label: 'Unit', category: { index: { RCH_A_AVG: 0, PTIR_I25: 1 } } },
+        geo: {
+          label: 'Geo',
+          category: {
+            index: { EU27_2020: 0, HU: 1, DE: 2 },
+            label: { EU27_2020: 'European Union', HU: 'Hungary', DE: 'Germany' },
+          },
+        },
+        time: { label: 'Time', category: { index: ['2025', '2015', '2022', '2023', '2024', '2026'] } },
+      },
+      extension: { status: { label: { p: 'provisional', e: 'estimated' } } },
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearDatasetCache();
+  });
+
+  it('inverts the selected ratio around 2015, sorts years and propagates reference flags', () => {
+    const series = housingAffordabilitySeriesFrom(affordabilityFixture(), 'HU', 27);
+    expect(series.country).toEqual({ code: 'HU', name: 'Hungary' });
+    expect(series.availableYears).toBe(27);
+    expect(series.points).toEqual([
+      { year: 2015, value: 100, status: 'e', statusLabel: 'estimated' },
+      { year: 2022, value: 125, status: 'e', statusLabel: '2015 reference: estimated' },
+      { year: 2024, value: 100, status: 'e', statusLabel: '2015 reference: estimated' },
+      { year: 2025, value: 80, status: 'p', statusLabel: 'provisional; 2015 reference: estimated' },
+    ]);
+    expect(series.datasetLabel).toBe(affordabilityFixture().label);
+    expect(series.updated).toBe(affordabilityFixture().updated);
+  });
+
+  it('keeps a fixed reference outside the window and counts published periods, not observations', () => {
+    const ds = affordabilityFixture();
+    expect(housingAffordabilitySeriesFrom(ds, 'HU', 2).points.map((p) => [p.year, p.value]))
+      .toEqual([[2025, 80]]);
+    expect(housingAffordabilitySeriesFrom(ds, 'HU', 4).points.map((p) => [p.year, p.value]))
+      .toEqual([[2024, 100], [2025, 80]]);
+  });
+
+  it('is independent of the normalization of the source ratio', () => {
+    const original = affordabilityFixture();
+    const scaled = { ...original, value: { '24': 250, '25': 200, '26': 160, '28': 200 } };
+    expect(housingAffordabilitySeriesFrom(scaled, 'HU', 27).points)
+      .toEqual(housingAffordabilitySeriesFrom(original, 'HU', 27).points);
+  });
+
+  it('does not invent scores for missing countries or missing reference years', () => {
+    const ds = affordabilityFixture();
+    expect(housingAffordabilitySeriesFrom(ds, 'XX', 2).points).toEqual([]);
+    expect(housingAffordabilitySeriesFrom(ds, 'DE', 2).points).toEqual([]);
+    const missingReference = { ...ds, value: { '24': 125 } };
+    expect(() => housingAffordabilitySeriesFrom(missingReference, 'HU', 2))
+      .toThrow(/No 2015 reference data for Hungary/);
+    const noRecentValues = { ...ds, value: { '25': 100 } };
+    expect(housingAffordabilitySeriesFrom(noRecentValues, 'HU', 2).points).toEqual([]);
+  });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('reports invalid source ratios (%s)', (value) => {
+    const ds = affordabilityFixture();
+    expect(() => housingAffordabilitySeriesFrom({ ...ds, value: { '24': value, '25': 100 } }, 'HU', 2))
+      .toThrow(/Invalid price-to-income ratio/);
+    expect(() => housingAffordabilitySeriesFrom({ ...ds, value: { '24': 125, '25': value } }, 'HU', 2))
+      .toThrow(/Invalid price-to-income ratio/);
+  });
+
+  it('reports invalid windows and derived scores explicitly', () => {
+    const ds = affordabilityFixture();
+    expect(() => housingAffordabilitySeriesFrom(ds, 'HU', 1)).toThrow(/at least two whole years/);
+    expect(() => housingAffordabilitySeriesFrom(ds, 'HU', 2.5)).toThrow(/at least two whole years/);
+    expect(() => housingAffordabilitySeriesFrom({
+      ...ds, value: { '24': Number.MIN_VALUE, '25': Number.MAX_VALUE },
+    }, 'HU', 2)).toThrow(/Invalid derived buying-power score/);
+  });
+
+  it('fetches annual country history including the baseline and shares requests across windows', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(affordabilityFixture())));
+    vi.stubGlobal('fetch', fetchMock);
+    const first = await fetchHousingAffordability('HU', 2);
+    const second = await fetchHousingAffordability('HU', 27);
+    expect(first.points.at(-1)?.value).toBe(80);
+    expect(second.points[0]?.year).toBe(2015);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url = new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toBe('/eurostat/api/dissemination/statistics/1.0/data/tipsho60');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      geo: 'HU', freq: 'A', unit: 'PTIR_I25', sinceTimePeriod: '2000',
+    });
+    expect(url.searchParams.has('lastTimePeriod')).toBe(false);
+  });
+
+  it('lists only countries with reference data from the affordability dataset', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(affordabilityFixture())));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await fetchAffordabilityCountries()).toEqual([{ code: 'HU', name: 'Hungary' }]);
+    const url = new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toContain('/tipsho60');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      freq: 'A', unit: 'PTIR_I25', sinceTimePeriod: '2015', untilTimePeriod: '2015',
+    });
+    expect(url.searchParams.has('geo')).toBe(false);
+  });
+
+  it('reports unavailable country coverage instead of silently returning an empty selector', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      ...affordabilityFixture(), value: {},
+    }))));
+    await expect(fetchAffordabilityCountries()).rejects.toThrow(/No countries have 2015/);
   });
 });
 

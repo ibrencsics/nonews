@@ -140,6 +140,41 @@
   font-variant-numeric: tabular-nums;
 }
 
+.buying-power-summary {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 1.2rem;
+  font-size: 0.8rem;
+}
+
+.buying-power-summary output {
+  font-size: 2rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.buying-power-summary p {
+  margin: 0.3rem 0;
+}
+
+.buying-power-explanation {
+  margin-top: 1.2rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.9rem;
+  font-size: 0.8rem;
+}
+
+.buying-power-explanation h2 {
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.buying-power-formula {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 /* --- Charts --------------------------------------------------------------- */
 
 .chart {

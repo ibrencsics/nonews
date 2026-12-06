@@ -1,27 +1,63 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { charts, href } from '../lib/charts';
+import { chartFamilies, charts, href } from '../lib/charts';
 ---
 
 <BaseLayout
   title="nonews"
   description="Charts built directly from public statistics APIs, in the browser."
 >
-  <h1>Charts from public statistics</h1>
-  <p class="lede">
-    Every chart downloads its data straight from the publishing agency's API in your browser — no
-    backend, no intermediaries.
-  </p>
+  <label class="family-selector" for="chart-family" hidden>
+    <span>Chart family</span>
+    <select id="chart-family" aria-controls="chart-families">
+      {chartFamilies.map((family) => <option value={family.id}>{family.title}</option>)}
+    </select>
+  </label>
 
-  <ul class="chart-list">
+  <div id="chart-families">
     {
-      charts.map((chart) => (
-        <li class="card">
-          <a href={href(`charts/${chart.slug}/`)}>{chart.title}</a>
-          <span>{chart.summary}</span>
-          <small>{chart.source}</small>
-        </li>
+      chartFamilies.map((family) => (
+        <section data-family={family.id}>
+          <h1>{family.title}</h1>
+          <p class="lede">
+            Every chart downloads its data straight from the publishing agency's API in your browser
+            — no backend, no intermediaries.
+          </p>
+          <ul class="chart-list">
+            {charts.filter((chart) => chart.family === family.id).map((chart) => (
+              <li class="card">
+                <a href={href(`charts/${chart.slug}/`)}>{chart.title}</a>
+                <span>{chart.summary}</span>
+                <small>{chart.source}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))
     }
-  </ul>
+  </div>
 </BaseLayout>
+
+<script>
+  const selector = document.querySelector<HTMLSelectElement>('#chart-family');
+  const label = document.querySelector<HTMLElement>('.family-selector');
+  const sections = [...document.querySelectorAll<HTMLElement>('[data-family]')];
+
+  if (selector && label) {
+    const showFamily = () => {
+      const requested = window.location.hash.slice(1);
+      const selected = sections.find((section) => section.dataset.family === requested)
+        ?? sections[0];
+      if (!selected?.dataset.family) return;
+      selector.value = selected.dataset.family;
+      for (const section of sections) section.hidden = section !== selected;
+    };
+
+    showFamily();
+    label.hidden = false;
+    selector.addEventListener('change', () => {
+      window.location.hash = selector.value;
+    });
+    window.addEventListener('hashchange', showFamily);
+  }
+</script>
