@@ -16,6 +16,12 @@ export const formatMillionsAsBillions = (value: number) => billions(value / 1_00
 
 export const formatYear = (value: number) => String(Math.round(value));
 
+export function formatPercentagePointChange(from: number, to: number): string {
+  const delta = Number((to - from).toPrecision(14));
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '±';
+  return `${sign}${formatDecimal(Math.abs(delta))} pp`;
+}
+
 export function formatChange(from: number, to: number, formatValue = formatInteger): string {
   const delta = to - from;
   const pct = from === 0 ? 0 : (delta / from) * 100;

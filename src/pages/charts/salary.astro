@@ -1,0 +1,20 @@
+---
+import SalaryChart from '../../components/charts/SalaryChart';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Average salary over time"
+  description="Annual full-time adjusted salary per employee for a European country, from Eurostat."
+>
+  <h1>Average salary over time</h1>
+  <p class="lede">
+    Average annual gross salary per employee, adjusted to a full-time equivalent, as published by
+    Eurostat. Values are in euro at current prices and are not adjusted for inflation; changes
+    for countries outside the euro area can also reflect exchange rates. Pick a country and how
+    many recent years to show; hover the chart for exact values. Data may not be available for
+    every country or year.
+  </p>
+
+  <SalaryChart client:load />
+</BaseLayout>

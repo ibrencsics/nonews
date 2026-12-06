@@ -210,3 +210,51 @@
   color: var(--text-muted);
   font-size: 0.72rem;
 }
+
+.earnings-legend {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.2rem 0 0;
+  padding: 0.9rem 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  font-size: 0.78rem;
+}
+
+.earnings-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.earnings-tooltip span {
+  font-family: inherit;
+}
+
+.earnings-table {
+  margin: 0.5rem 0;
+  font-size: 0.78rem;
+}
+
+.earnings-table summary {
+  cursor: pointer;
+}
+
+.earnings-table-scroll {
+  overflow-x: auto;
+}
+
+.earnings-table table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.earnings-table th,
+.earnings-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}

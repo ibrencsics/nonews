@@ -17,6 +17,7 @@ export interface CountryTimeSeriesChartProps {
   fetchSeries: (country: string, years: number) => Promise<YearlySeries>;
   formatValue?: (value: number) => string;
   formatAxis?: (value: number) => string;
+  formatSeriesChange?: (from: number, to: number) => string;
 }
 
 const MIN_YEARS = 2;
@@ -45,6 +46,7 @@ export default function CountryTimeSeriesChart({
   fetchSeries,
   formatValue = formatInteger,
   formatAxis = formatCompact,
+  formatSeriesChange,
 }: CountryTimeSeriesChartProps) {
   const [country, setCountry] = useState(defaultCountry);
   const [years, setYears] = useState(defaultYears);
@@ -137,7 +139,7 @@ export default function CountryTimeSeriesChart({
           <dt>{last.x}</dt>
           <dd>{formatValue(last.y)}</dd>
           <dt>Change</dt>
-          <dd>{formatChange(first.y, last.y, formatValue)}</dd>
+          <dd>{formatSeriesChange ? formatSeriesChange(first.y, last.y) : formatChange(first.y, last.y, formatValue)}</dd>
         </dl>
       )}
     </div>

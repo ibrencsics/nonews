@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { clearDatasetCache, datasetUrl, EurostatError, fetchDataset } from '../client';
 import { fetchGdp, gdpSeriesFrom } from '../gdp';
+import { fetchHousePrices, housePricesSeriesFrom } from '../housePrices';
+import { fetchInflation, inflationSeriesFrom } from '../inflation';
 import {
   categories,
   flatIndex,
@@ -11,6 +13,7 @@ import {
   type JsonStatDataset,
 } from '../jsonstat';
 import { countriesFrom, populationSeriesFrom } from '../population';
+import { fetchSalary, salarySeriesFrom } from '../salary';
 
 /** demo_pjan-shaped cube: freq(1) × unit(1) × age(1) × sex(2) × geo(3) × time(3). */
 function fixture(): JsonStatDataset {
@@ -156,6 +159,149 @@ describe('GDP', () => {
     expect(url.pathname).toBe('/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp');
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
       geo: 'HU', lastTimePeriod: '3', unit: 'CP_MEUR', na_item: 'B1GQ',
+    });
+  });
+});
+
+describe('house prices', () => {
+  function housePricesFixture(): JsonStatDataset {
+    return {
+      version: '2.0',
+      class: 'dataset',
+      label: 'House price index - annual data',
+      source: 'ESTAT',
+      updated: '2026-10-01T11:00:00+0200',
+      id: ['freq', 'purchase', 'unit', 'geo', 'time'],
+      size: [1, 2, 2, 1, 3],
+      value: { '0': 151, '3': 74.34, '5': 100, '9': 80, '11': 110 },
+      status: { '5': 'p' },
+      dimension: {
+        freq: { label: 'Frequency', category: { index: { A: 0 } } },
+        purchase: { label: 'Purchases', category: { index: { TOTAL: 0, DW_NEW: 1 } } },
+        unit: { label: 'Unit', category: { index: { I15_A_AVG: 0, I25_A_AVG: 1 } } },
+        geo: { label: 'Geo', category: { index: { HU: 0 }, label: { HU: 'Hungary' } } },
+        time: { label: 'Time', category: { index: ['2023', '2024', '2025'] } },
+      },
+      extension: { status: { label: { p: 'provisional' } } },
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearDatasetCache();
+  });
+
+  it('decodes the total index in the 2025 base, preserving flags and skipping missing years', () => {
+    expect(housePricesSeriesFrom(housePricesFixture(), 'HU')).toEqual({
+      country: { code: 'HU', name: 'Hungary' },
+      points: [
+        { year: 2023, value: 74.34, status: undefined, statusLabel: undefined },
+        { year: 2025, value: 100, status: 'p', statusLabel: 'provisional' },
+      ],
+      datasetLabel: 'House price index - annual data',
+      updated: '2026-10-01T11:00:00+0200',
+    });
+    expect(housePricesSeriesFrom(housePricesFixture(), 'XX').points).toEqual([]);
+  });
+
+  it('requests the selected country and years with total purchases and the 2025 base', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(housePricesFixture())));
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchHousePrices('HU', 3);
+    const url = new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toBe('/eurostat/api/dissemination/statistics/1.0/data/prc_hpi_a');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      geo: 'HU', lastTimePeriod: '3', purchase: 'TOTAL', unit: 'I25_A_AVG',
+    });
+  });
+});
+
+describe('inflation and salary', () => {
+  function inflationFixture(): JsonStatDataset {
+    return {
+      version: '2.0',
+      class: 'dataset',
+      label: 'HICP annual data',
+      source: 'ESTAT',
+      updated: '2026-09-17T11:00:00+0200',
+      id: ['freq', 'unit', 'coicop18', 'geo', 'time'],
+      size: [1, 2, 2, 1, 3],
+      value: { '0': 100, '6': -0.2, '8': 4.4, '9': 15 },
+      status: { '8': 'p' },
+      dimension: {
+        freq: { label: 'Frequency', category: { index: { A: 0 } } },
+        unit: { label: 'Unit', category: { index: { INX_A_AVG: 0, RCH_A_AVG: 1 } } },
+        coicop18: { label: 'Consumption', category: { index: { TOTAL: 0, CP01: 1 } } },
+        geo: { label: 'Geo', category: { index: { HU: 0 }, label: { HU: 'Hungary' } } },
+        time: { label: 'Time', category: { index: ['2023', '2024', '2025'] } },
+      },
+      extension: { status: { label: { p: 'provisional' } } },
+    };
+  }
+
+  function salaryFixture(): JsonStatDataset {
+    return {
+      version: '2.0',
+      class: 'dataset',
+      label: 'Average full time adjusted salary per employee',
+      source: 'ESTAT',
+      updated: '2026-11-06T11:00:00+0100',
+      id: ['freq', 'unit', 'geo', 'time'],
+      size: [1, 2, 1, 3],
+      value: { '0': 17102, '2': 20138, '3': 6000000 },
+      status: { '2': 'e' },
+      dimension: {
+        freq: { label: 'Frequency', category: { index: { A: 0 } } },
+        unit: { label: 'Unit', category: { index: { EUR: 0, NAC: 1 } } },
+        geo: { label: 'Geo', category: { index: { HU: 0 }, label: { HU: 'Hungary' } } },
+        time: { label: 'Time', category: { index: ['2023', '2024', '2025'] } },
+      },
+      extension: { status: { label: { e: 'estimated' } } },
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearDatasetCache();
+  });
+
+  it('decodes all-items inflation rates including negatives, missing observations and flags', () => {
+    expect(inflationSeriesFrom(inflationFixture(), 'HU').points).toEqual([
+      { year: 2023, value: -0.2, status: undefined, statusLabel: undefined },
+      { year: 2025, value: 4.4, status: 'p', statusLabel: 'provisional' },
+    ]);
+    expect(inflationSeriesFrom(inflationFixture(), 'XX').points).toEqual([]);
+  });
+
+  it('decodes euro salaries, skipping missing observations and retaining flags', () => {
+    const series = salarySeriesFrom(salaryFixture(), 'HU');
+    expect(series.country).toEqual({ code: 'HU', name: 'Hungary' });
+    expect(series.points).toEqual([
+      { year: 2023, value: 17102, status: undefined, statusLabel: undefined },
+      { year: 2025, value: 20138, status: 'e', statusLabel: 'estimated' },
+    ]);
+    expect(salarySeriesFrom(salaryFixture(), 'XX').points).toEqual([]);
+  });
+
+  it('requests the selected country, period and annual inflation filters', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(inflationFixture())));
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchInflation('HU', 3);
+    const url = new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toBe('/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_ainr');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      geo: 'HU', lastTimePeriod: '3', unit: 'RCH_A_AVG', coicop18: 'TOTAL',
+    });
+  });
+
+  it('requests the selected country, period and euro salary unit', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(salaryFixture())));
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchSalary('HU', 3);
+    const url = new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toBe('/eurostat/api/dissemination/statistics/1.0/data/nama_10_fte');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      geo: 'HU', lastTimePeriod: '3', unit: 'EUR',
     });
   });
 });

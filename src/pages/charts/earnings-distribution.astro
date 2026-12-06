@@ -1,0 +1,22 @@
+---
+import EarningsDistributionChart from '../../components/charts/EarningsDistributionChart';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Annual earnings distribution"
+  description="Annual gross earnings percentiles and mean by country, from Eurostat."
+>
+  <h1>Annual earnings distribution</h1>
+  <p class="lede">
+    Gross annual earnings of full-time employees in the Eurostat Structure of Earnings Survey.
+    The 10th and 90th percentiles are the earnings thresholds below which 10% and 90% of
+    employees fall; the median is the 50th percentile. The survey is conducted every four years,
+    not annually. It generally covers enterprises with at least 10 employees in industry,
+    construction and services, excluding public administration. Earnings are in euro at current
+    prices, without inflation adjustment; exchange rates can affect changes outside the euro area.
+    These survey figures are not directly comparable to the national-accounts average salary chart.
+  </p>
+
+  <EarningsDistributionChart client:load />
+</BaseLayout>
